@@ -1,0 +1,1506 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Snake Impact: Petualangan SD Kelas 3</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      font-family: 'Nunito', sans-serif;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background: linear-gradient(135deg, #1b5e20 0%, #2e7d32 35%, #0277bd 100%);
+      height: 100dvh;
+      width: 100vw;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', sans-serif;
+    }
+
+    /* Tombol 3D Cartoon */
+    .btn-cartoon {
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+      box-shadow: 0 5px 0 rgba(0, 0, 0, 0.25), 0 8px 15px rgba(0, 0, 0, 0.18);
+    }
+    .btn-cartoon:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 7px 0 rgba(0, 0, 0, 0.25), 0 12px 20px rgba(0, 0, 0, 0.22);
+    }
+    .btn-cartoon:active {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25), 0 2px 5px rgba(0, 0, 0, 0.2);
+    }
+
+    /* Animasi mengambang & berkilau */
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-8px) rotate(2deg); }
+    }
+    .animate-float {
+      animation: floatSlow 3.2s ease-in-out infinite;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.7); }
+      50% { box-shadow: 0 0 0 12px rgba(250, 204, 21, 0); }
+    }
+    .animate-glow {
+      animation: pulseGlow 1.8s infinite;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.8); opacity: 0; }
+      70% { transform: scale(1.04); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Scrollbar tipis untuk Peta Misi */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 10px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.65);
+      border-radius: 10px;
+    }
+
+    canvas#gameCanvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Layar latar belakang berpola titik halus */
+    .bg-pattern {
+      background-image: radial-gradient(rgba(255, 255, 255, 0.14) 2px, transparent 2px);
+      background-size: 26px 26px;
+    }
+
+    /* Tombol D-Pad sentuh */
+    .dpad-btn {
+      background: rgba(255, 255, 255, 0.88);
+      border: 3px solid rgba(15, 23, 42, 0.15);
+      box-shadow: 0 4px 0 rgba(15, 23, 42, 0.25);
+      transition: transform 0.08s ease, background 0.08s ease;
+    }
+    .dpad-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 rgba(15, 23, 42, 0.25);
+      background: #fef08a;
+    }
+
+    /* Fallback Mode Layar Penuh (jika browser/iframe membatasi Fullscreen API) */
+    body.is-pseudo-fullscreen #app {
+      max-width: 100vw !important;
+      width: 100vw !important;
+      height: 100dvh !important;
+      max-height: 100dvh !important;
+      padding: 6px !important;
+    }
+    body.is-pseudo-fullscreen #screenGame {
+      max-width: 100vw !important;
+    }
+  </style>
+</head>
+<body class="bg-pattern text-slate-800">
+
+  <!-- Container Utama Aplikasi (Responsif penuh tanpa scroll halaman) -->
+  <div id="app" class="relative w-full h-full max-w-5xl max-h-[100dvh] flex flex-col items-center justify-center p-2 sm:p-4 overflow-hidden">
+
+    <!-- Tombol Global (Layar Penuh & Audio) di sudut kanan atas layar menu -->
+    <div id="globalControls" class="absolute top-3 right-3 z-40 flex items-center gap-2">
+      <button id="globalFullscreenBtn" onclick="toggleFullscreen()" title="Layar Penuh"
+        class="h-11 px-3 rounded-full bg-white/90 hover:bg-white border-2 border-emerald-400 shadow-lg flex items-center gap-1.5 text-sm font-bold text-emerald-800 btn-cartoon">
+        <span class="fs-icon text-base">⛶</span>
+        <span class="fs-label hidden sm:inline">Layar Penuh</span>
+      </button>
+      <button id="globalAudioBtn" onclick="toggleSound()" title="Suara"
+        class="w-11 h-11 rounded-full bg-white/90 hover:bg-white border-2 border-amber-400 shadow-lg flex items-center justify-center text-xl btn-cartoon">
+        🔊
+      </button>
+    </div>
+
+    <!-- ==========================================
+         LAYAR 1: MENU UTAMA (START SCREEN)
+         ========================================== -->
+    <div id="screenStart" class="w-full max-w-lg bg-white/95 backdrop-blur-md rounded-3xl border-4 border-amber-400 shadow-2xl p-6 sm:p-8 flex flex-col items-center text-center animate-pop">
+
+      <!-- Ilustrasi SVG Ular Petualang -->
+      <div class="animate-float my-1">
+        <svg width="160" height="110" viewBox="0 0 160 110" xmlns="http://www.w3.org/2000/svg">
+          <!-- Bayangan -->
+          <ellipse cx="80" cy="96" rx="58" ry="10" fill="#00000018"/>
+          <!-- Badan Ular -->
+          <path d="M25 82 C 30 55, 65 55, 72 78 C 78 96, 112 92, 118 65 C 122 48, 108 38, 96 42" fill="none" stroke="#16a34a" stroke-width="24" stroke-linecap="round"/>
+          <path d="M25 82 C 30 55, 65 55, 72 78 C 78 96, 112 92, 118 65 C 122 48, 108 38, 96 42" fill="none" stroke="#4ade80" stroke-width="14" stroke-linecap="round"/>
+          <!-- Syal Petualang Merah -->
+          <path d="M84 52 Q 98 62 114 54" stroke="#ef4444" stroke-width="9" stroke-linecap="round" fill="none"/>
+          <path d="M110 56 L 128 66 L 120 74 L 106 60 Z" fill="#dc2626"/>
+          <!-- Kepala Ular -->
+          <circle cx="94" cy="44" r="24" fill="#22c55e" stroke="#15803d" stroke-width="3"/>
+          <!-- Pipi -->
+          <circle cx="79" cy="50" r="5" fill="#fda4af" opacity="0.8"/>
+          <circle cx="109" cy="50" r="5" fill="#fda4af" opacity="0.8"/>
+          <!-- Mata -->
+          <circle cx="85" cy="41" r="6" fill="white"/>
+          <circle cx="86" cy="41" r="3" fill="#0f172a"/>
+          <circle cx="87.5" cy="39.5" r="1.2" fill="white"/>
+          <circle cx="103" cy="41" r="6" fill="white"/>
+          <circle cx="104" cy="41" r="3" fill="#0f172a"/>
+          <circle cx="105.5" cy="39.5" r="1.2" fill="white"/>
+          <!-- Senyum -->
+          <path d="M86 52 Q 94 59 102 52" stroke="#0f172a" stroke-width="3" fill="none" stroke-linecap="round"/>
+          <!-- Topi Penjelajah -->
+          <ellipse cx="94" cy="24" rx="28" ry="7" fill="#d97706" stroke="#92400e" stroke-width="2.5"/>
+          <path d="M74 24 C 76 6, 112 6, 114 24 Z" fill="#f59e0b" stroke="#92400e" stroke-width="2.5"/>
+          <rect x="75" y="18" width="38" height="5" rx="2" fill="#dc2626"/>
+          <!-- Bintang kecil -->
+          <text x="132" y="34" font-size="18">⭐</text>
+          <text x="18" y="45" font-size="16">💎</text>
+        </svg>
+      </div>
+
+      <h1 class="text-4xl sm:text-5xl font-bold tracking-tight text-emerald-700 drop-shadow-sm leading-tight">
+        SNAKE <span class="text-amber-500">IMPACT</span>
+      </h1>
+      <p class="text-base sm:text-lg font-extrabold text-sky-700 mt-1 mb-4">
+        Petualangan Seru SD Kelas 3!
+      </p>
+
+      <!-- Info Singkat Skor & Bintang -->
+      <div class="flex items-center justify-center gap-3 mb-5 w-full">
+        <div class="flex-1 bg-amber-50 border-2 border-amber-200 rounded-2xl py-2 px-3">
+          <div class="text-xs font-bold text-amber-700">TOTAL BINTANG</div>
+          <div id="startTotalStars" class="text-xl font-black text-amber-500">0 / 15 ⭐</div>
+        </div>
+        <div class="flex-1 bg-sky-50 border-2 border-sky-200 rounded-2xl py-2 px-3">
+          <div class="text-xs font-bold text-sky-700">SKOR TERTINGGI</div>
+          <div id="startHighScore" class="text-xl font-black text-sky-600">0 🏆</div>
+        </div>
+      </div>
+
+      <!-- Tombol Aksi -->
+      <div class="flex flex-col sm:flex-row gap-3 w-full">
+        <button onclick="openMissionMap()"
+          class="flex-1 btn-cartoon bg-gradient-to-b from-emerald-400 to-emerald-600 text-white font-display font-bold text-xl py-3.5 px-5 rounded-2xl border-2 border-emerald-700">
+          🗺️ Mulai Petualangan
+        </button>
+        <button onclick="startQuickPlay()"
+          class="flex-1 btn-cartoon bg-gradient-to-b from-amber-300 to-amber-500 text-amber-950 font-display font-bold text-xl py-3.5 px-5 rounded-2xl border-2 border-amber-600">
+          ⚡ Main Cepat
+        </button>
+      </div>
+
+      <p class="text-xs text-slate-500 font-semibold mt-4">
+        Kumpulkan <b>Bola Misi ✨</b> untuk menjawab soal! Jawab <b>2 benar beruntun</b> untuk aktifkan <b>SUPER IMPACT!</b>
+      </p>
+
+      <!-- Kredit Pengembang -->
+      <div class="mt-4 pt-3 border-t border-slate-200/80 w-full">
+        <p class="text-xs font-extrabold text-emerald-700 tracking-wide">
+          Dikembangkan oleh Dudu Riyanto
+        </p>
+        <p class="text-[11px] font-bold text-slate-500">
+          SMP Negeri 2 Samigaluh
+        </p>
+      </div>
+    </div>
+
+    <!-- ==========================================
+         LAYAR 2: PETA MISI (MISSION MAP)
+         ========================================== -->
+    <div id="screenMap" class="hidden w-full max-w-4xl h-[92dvh] bg-white/95 backdrop-blur-md rounded-3xl border-4 border-amber-400 shadow-2xl p-4 sm:p-6 flex flex-col animate-pop">
+      <div class="flex items-center justify-between gap-2 pb-3 border-b-2 border-slate-200">
+        <button onclick="goHome()" class="btn-cartoon bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-3.5 py-2 rounded-xl border-2 border-slate-300 text-sm">
+          ⬅️ Menu
+        </button>
+        <div class="text-center">
+          <h2 class="text-2xl sm:text-3xl font-bold text-emerald-700 leading-none">🗺️ Peta Petualangan</h2>
+          <p class="text-xs sm:text-sm font-bold text-slate-500 mt-0.5">Pilih misi belajarmu & kumpulkan semua bintang!</p>
+        </div>
+        <div class="bg-amber-100 border-2 border-amber-300 px-3 py-1.5 rounded-xl font-black text-amber-700 text-sm whitespace-nowrap">
+          <span id="mapStarsSummary">0/15</span> ⭐
+        </div>
+      </div>
+
+      <!-- Daftar Kartu 5 Misi -->
+      <div id="missionList" class="flex-1 overflow-y-auto custom-scroll py-4 px-1 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <!-- Diisi otomatis oleh JavaScript -->
+      </div>
+    </div>
+
+    <!-- ==========================================
+         LAYAR 3: AREA PERMAINAN (GAME SCREEN)
+         ========================================== -->
+    <div id="screenGame" class="hidden w-full h-full flex flex-col items-center justify-between py-1 sm:py-2 max-w-4xl">
+
+      <!-- HUD Atas -->
+      <div class="w-full bg-white/95 backdrop-blur-md rounded-2xl border-2 sm:border-4 border-amber-400 shadow-lg px-2.5 sm:px-4 py-1.5 sm:py-2 flex flex-wrap items-center justify-between gap-2 z-20">
+        <!-- Kiri: Nama Misi & Progress -->
+        <div class="flex items-center gap-2">
+          <button onclick="confirmExitToMap()" title="Kembali ke Peta"
+            class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 border-2 border-slate-300 flex items-center justify-center text-base font-bold">
+            🗺️
+          </button>
+          <div>
+            <div id="hudMissionName" class="font-display font-bold text-xs sm:text-sm text-emerald-800 leading-tight">
+              Misi 1: Hutan Pecahan
+            </div>
+            <div class="flex items-center gap-2 mt-0.5">
+              <div class="w-24 sm:w-32 h-2.5 bg-slate-200 rounded-full overflow-hidden border border-slate-300">
+                <div id="hudProgressBar" class="h-full bg-gradient-to-r from-emerald-400 to-teal-500 transition-all duration-300" style="width: 0%"></div>
+              </div>
+              <span id="hudProgressText" class="text-[11px] font-black text-slate-600">0/5 Soal</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tengah: Nyawa & Streak Impact -->
+        <div class="flex items-center gap-2 sm:gap-3">
+          <div id="hudHearts" class="text-sm sm:text-lg tracking-wider" title="Nyawa">❤️❤️❤️</div>
+          <div id="hudImpactBadge" class="px-2 py-0.5 rounded-full text-[11px] sm:text-xs font-black bg-slate-100 text-slate-500 border border-slate-300 transition-all">
+            ⚡ 0/2
+          </div>
+        </div>
+
+        <!-- Kanan: Skor, Suara, Layar Penuh, Pause -->
+        <div class="flex items-center gap-1.5 sm:gap-2">
+          <div class="bg-amber-100 border-2 border-amber-300 px-2.5 py-0.5 rounded-xl font-black text-amber-800 text-xs sm:text-sm">
+            🏆 <span id="hudScore">0</span>
+          </div>
+          <button id="gameAudioBtn" onclick="toggleSound()" title="Suara" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-sky-50 border-2 border-sky-200 flex items-center justify-center text-sm sm:text-base">
+            🔊
+          </button>
+          <button id="gameFullscreenBtn" onclick="toggleFullscreen()" title="Layar Penuh" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-50 border-2 border-emerald-300 flex items-center justify-center text-sm sm:text-base font-bold text-emerald-800">
+            <span class="fs-icon">⛶</span>
+          </button>
+          <button id="pauseBtn" onclick="togglePause()" title="Jeda" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-amber-50 border-2 border-amber-300 flex items-center justify-center text-sm sm:text-base font-bold">
+            ⏸️
+          </button>
+        </div>
+      </div>
+
+      <!-- Area Tengah: Canvas Permainan -->
+      <div id="canvasWrapper" class="relative flex-1 w-full flex items-center justify-center my-1.5 sm:my-2 min-h-0">
+        <div id="canvasFrame" class="relative rounded-3xl border-4 border-white shadow-2xl overflow-hidden bg-emerald-800 flex items-center justify-center">
+          <canvas id="gameCanvas"></canvas>
+
+          <!-- Banner Super Impact Aktif -->
+          <div id="impactBanner" class="hidden absolute top-2 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-orange-400 text-amber-950 font-display font-bold text-xs sm:text-sm border-2 border-white shadow-lg animate-bounce pointer-events-none">
+            ⚡ SUPER IMPACT AKTIF! Tabrak Batu untuk Bonus!
+          </div>
+
+          <!-- Overlay Pause -->
+          <div id="pauseOverlay" class="hidden absolute inset-0 bg-slate-900/60 backdrop-blur-sm flex flex-col items-center justify-center p-4 z-30">
+            <div class="bg-white rounded-3xl border-4 border-amber-400 p-6 text-center max-w-xs w-full shadow-2xl animate-pop">
+              <h3 class="text-3xl font-bold text-emerald-700 mb-2">⏸️ Dijeda</h3>
+              <p class="text-sm font-bold text-slate-500 mb-5">Istirahat sebentar, lalu lanjutkan petualanganmu!</p>
+              <div class="flex flex-col gap-2.5">
+                <button onclick="togglePause()" class="btn-cartoon bg-emerald-500 text-white font-bold py-2.5 rounded-xl border-2 border-emerald-700">
+                  ▶️ Lanjut Main
+                </button>
+                <button onclick="restartCurrentMission()" class="btn-cartoon bg-amber-400 text-amber-950 font-bold py-2.5 rounded-xl border-2 border-amber-600">
+                  🔄 Ulangi Misi
+                </button>
+                <button onclick="openMissionMap()" class="btn-cartoon bg-slate-200 text-slate-700 font-bold py-2.5 rounded-xl border-2 border-slate-300">
+                  🗺️ Peta Misi
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Floating Feedback Toast di atas canvas -->
+          <div id="floatingToast" class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-black/75 text-white font-bold text-xs sm:text-sm pointer-events-none whitespace-nowrap">
+          </div>
+        </div>
+      </div>
+
+      <!-- Kontrol Sentuh Bawah (D-Pad Mobile / Tablet + Petunjuk Keyboard) -->
+      <div class="w-full flex items-center justify-between gap-2 px-2 pb-1">
+        <!-- Legenda Mini -->
+        <div class="hidden sm:flex items-center gap-2 bg-white/85 backdrop-blur px-3 py-1.5 rounded-2xl text-xs font-bold text-slate-700 border border-white shadow">
+          <span>🍎 Buah (+10)</span>
+          <span>•</span>
+          <span>🔮 Bola Misi (Kuis!)</span>
+          <span>•</span>
+          <span>❤️ Hati</span>
+          <span>•</span>
+          <span>🧱 Batu (Pecahkan saat Impact!)</span>
+        </div>
+
+        <!-- D-Pad Sentuh -->
+        <div class="mx-auto sm:mx-0 flex items-center gap-2">
+          <button onpointerdown="setDirection(-1, 0)" class="dpad-btn w-12 h-12 sm:w-11 sm:h-11 rounded-2xl flex items-center justify-center text-xl">⬅️</button>
+          <div class="flex flex-col gap-1.5">
+            <button onpointerdown="setDirection(0, -1)" class="dpad-btn w-12 h-12 sm:w-11 sm:h-11 rounded-2xl flex items-center justify-center text-xl">⬆️</button>
+            <button onpointerdown="setDirection(0, 1)" class="dpad-btn w-12 h-12 sm:w-11 sm:h-11 rounded-2xl flex items-center justify-center text-xl">⬇️</button>
+          </div>
+          <button onpointerdown="setDirection(1, 0)" class="dpad-btn w-12 h-12 sm:w-11 sm:h-11 rounded-2xl flex items-center justify-center text-xl">➡️</button>
+        </div>
+
+        <!-- Tip Keyboard (Desktop) -->
+        <div class="hidden md:block bg-white/85 backdrop-blur px-3 py-1.5 rounded-2xl text-xs font-bold text-slate-600 border border-white shadow">
+          ⌨️ Panah / WASD
+        </div>
+      </div>
+    </div>
+
+    <!-- ==========================================
+         MODAL KUIS (QUIZ MODAL)
+         ========================================== -->
+    <div id="quizModal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-3">
+      <div class="bg-white w-full max-w-lg rounded-3xl border-4 border-amber-400 shadow-2xl overflow-hidden animate-pop max-h-[94dvh] flex flex-col">
+        <!-- Header Modal Kuis -->
+        <div class="bg-gradient-to-r from-emerald-500 to-teal-500 px-5 py-3 flex items-center justify-between text-white">
+          <div class="flex items-center gap-2">
+            <span class="text-2xl">🔮</span>
+            <span id="quizSubjectTag" class="px-3 py-0.5 rounded-full bg-white/25 font-bold text-xs sm:text-sm tracking-wide">
+              Matematika
+            </span>
+          </div>
+          <span id="quizQuestionCounter" class="font-display font-bold text-sm bg-black/20 px-3 py-0.5 rounded-full">
+            Soal 1 / 5
+          </span>
+        </div>
+
+        <!-- Isi Pertanyaan -->
+        <div class="p-4 sm:p-6 overflow-y-auto custom-scroll flex-1">
+          <p id="quizQuestionText" class="text-base sm:text-lg font-extrabold text-slate-800 leading-snug mb-4">
+            Pertanyaan akan muncul di sini...
+          </p>
+
+          <!-- Pilihan Jawaban A, B, C, D -->
+          <div id="quizOptions" class="grid grid-cols-1 gap-2.5">
+            <!-- Diisi otomatis oleh JS -->
+          </div>
+
+          <!-- Kotak Pembahasan (Muncul setelah menjawab) -->
+          <div id="quizFeedbackBox" class="hidden mt-4 p-3.5 rounded-2xl border-2">
+            <div id="quizFeedbackTitle" class="font-display font-bold text-base mb-1"></div>
+            <p id="quizExplanation" class="text-xs sm:text-sm font-semibold text-slate-700 leading-relaxed"></p>
+            <button id="quizContinueBtn" onclick="closeQuizAndResume()"
+              class="mt-3 w-full btn-cartoon bg-gradient-to-b from-sky-400 to-sky-600 text-white font-display font-bold text-lg py-2.5 rounded-xl border-2 border-sky-700">
+              Lanjut Petualangan! 🚀
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==========================================
+         MODAL KEMENANGAN / GAME OVER
+         ========================================== -->
+    <div id="resultModal" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-3">
+      <div class="relative bg-white w-full max-w-md rounded-3xl border-4 border-amber-400 shadow-2xl p-5 sm:p-7 text-center animate-pop overflow-hidden">
+        <!-- Confetti Canvas -->
+        <canvas id="confettiCanvas" class="absolute inset-0 pointer-events-none w-full h-full"></canvas>
+
+        <div class="relative z-10">
+          <div id="resultIcon" class="text-5xl mb-1">🎉</div>
+          <h2 id="resultTitle" class="text-3xl sm:text-4xl font-bold text-emerald-700">Misi Berhasil!</h2>
+          <p id="resultSubtitle" class="text-sm font-bold text-slate-500 mt-1">Hebat sekali, petualang cilik!</p>
+
+          <!-- Bintang yang diraih -->
+          <div id="resultStars" class="text-4xl my-3 tracking-widest">⭐⭐⭐</div>
+
+          <!-- Ringkasan Statistik -->
+          <div class="grid grid-cols-3 gap-2 mb-5">
+            <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-2">
+              <div class="text-[11px] font-bold text-amber-700">SKOR</div>
+              <div id="resultScore" class="text-xl font-black text-amber-600">0</div>
+            </div>
+            <div class="bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-2">
+              <div class="text-[11px] font-bold text-emerald-700">BENAR</div>
+              <div id="resultCorrect" class="text-xl font-black text-emerald-600">0</div>
+            </div>
+            <div class="bg-rose-50 border-2 border-rose-200 rounded-2xl p-2">
+              <div class="text-[11px] font-bold text-rose-700">SALAH</div>
+              <div id="resultWrong" class="text-xl font-black text-rose-600">0</div>
+            </div>
+          </div>
+
+          <!-- Tombol Navigasi Akhir -->
+          <div class="flex flex-col gap-2.5">
+            <button id="resultNextBtn" onclick="goToNextMission()"
+              class="btn-cartoon bg-gradient-to-b from-emerald-400 to-emerald-600 text-white font-display font-bold text-lg py-3 rounded-2xl border-2 border-emerald-700">
+              ▶️ Misi Berikutnya
+            </button>
+            <div class="grid grid-cols-2 gap-2.5">
+              <button onclick="restartCurrentMission()"
+                class="btn-cartoon bg-amber-300 text-amber-950 font-display font-bold text-base py-2.5 rounded-2xl border-2 border-amber-500">
+                🔄 Ulangi
+              </button>
+              <button onclick="openMissionMap()"
+                class="btn-cartoon bg-sky-100 text-sky-800 font-display font-bold text-base py-2.5 rounded-2xl border-2 border-sky-300">
+                🗺️ Peta Misi
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ==========================================
+       JAVASCRIPT UTAMA GAME
+       ========================================== -->
+  <script>
+    /* ======================================================
+       1. SISTEM AUDIO SEDERHANA (Web Audio API - Tanpa File Eksternal)
+       ====================================================== */
+    let audioCtx = null;
+    let soundEnabled = true;
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) audioCtx = new AudioContext();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playTone(freq, type = 'sine', duration = 0.12, volume = 0.15, slideTo = null) {
+      if (!soundEnabled) return;
+      try {
+        initAudio();
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        if (slideTo) {
+          osc.frequency.exponentialRampToValueAtTime(slideTo, audioCtx.currentTime + duration);
+        }
+        gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    const sfx = {
+      eat: () => { playTone(520, 'triangle', 0.09, 0.14, 780); },
+      orb: () => {
+        playTone(660, 'sine', 0.12, 0.16, 880);
+        setTimeout(() => playTone(990, 'sine', 0.16, 0.14, 1320), 90);
+      },
+      correct: () => {
+        playTone(523, 'triangle', 0.12, 0.18);
+        setTimeout(() => playTone(659, 'triangle', 0.12, 0.18), 90);
+        setTimeout(() => playTone(784, 'triangle', 0.22, 0.2), 180);
+      },
+      wrong: () => {
+        playTone(280, 'sawtooth', 0.16, 0.12, 180);
+        setTimeout(() => playTone(200, 'sawtooth', 0.22, 0.1, 140), 140);
+      },
+      smash: () => {
+        playTone(180, 'square', 0.15, 0.15, 60);
+        setTimeout(() => playTone(440, 'triangle', 0.1, 0.12, 660), 60);
+      },
+      victory: () => {
+        [523, 659, 784, 1046].forEach((n, i) => {
+          setTimeout(() => playTone(n, 'triangle', 0.2, 0.18), i * 110);
+        });
+      },
+      gameover: () => {
+        [392, 349, 311, 261].forEach((n, i) => {
+          setTimeout(() => playTone(n, 'sawtooth', 0.22, 0.1), i * 140);
+        });
+      }
+    };
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      const icon = soundEnabled ? '🔊' : '🔇';
+      document.getElementById('globalAudioBtn').textContent = icon;
+      document.getElementById('gameAudioBtn').textContent = icon;
+      if (soundEnabled) sfx.eat();
+    }
+
+    /* ======================================================
+       1B. MODE LAYAR PENUH (Fullscreen API + Fallback CSS)
+       ====================================================== */
+    function isAnyFullscreenActive() {
+      return Boolean(
+        document.fullscreenElement ||
+        document.webkitFullscreenElement ||
+        document.body.classList.contains('is-pseudo-fullscreen')
+      );
+    }
+
+    function updateFullscreenButtons() {
+      const active = isAnyFullscreenActive();
+      const iconText = active ? '✕' : '⛶';
+      const labelText = active ? 'Keluar Layar Penuh' : 'Layar Penuh';
+
+      document.querySelectorAll('.fs-icon').forEach(el => {
+        el.textContent = iconText;
+      });
+      document.querySelectorAll('.fs-label').forEach(el => {
+        el.textContent = labelText;
+      });
+
+      const globalBtn = document.getElementById('globalFullscreenBtn');
+      const gameBtn = document.getElementById('gameFullscreenBtn');
+      if (globalBtn) globalBtn.title = labelText;
+      if (gameBtn) gameBtn.title = labelText;
+
+      // Sesuaikan ulang ukuran kanvas agar tetap proporsional
+      setTimeout(() => {
+        resizeCanvas();
+      }, 60);
+    }
+
+    async function toggleFullscreen() {
+      initAudio();
+      const docEl = document.documentElement;
+      const nativeFs = document.fullscreenElement || document.webkitFullscreenElement;
+
+      if (!isAnyFullscreenActive()) {
+        // Coba aktifkan Fullscreen API native
+        try {
+          if (docEl.requestFullscreen) {
+            await docEl.requestFullscreen();
+          } else if (docEl.webkitRequestFullscreen) {
+            await docEl.webkitRequestFullscreen();
+          } else {
+            document.body.classList.add('is-pseudo-fullscreen');
+          }
+        } catch (err) {
+          // Fallback jika dibatasi iframe/browser
+          document.body.classList.add('is-pseudo-fullscreen');
+        }
+      } else {
+        // Keluar dari mode layar penuh
+        try {
+          if (nativeFs) {
+            if (document.exitFullscreen) {
+              await document.exitFullscreen();
+            } else if (document.webkitExitFullscreen) {
+              await document.webkitExitFullscreen();
+            }
+          }
+        } catch (err) {}
+        document.body.classList.remove('is-pseudo-fullscreen');
+      }
+
+      updateFullscreenButtons();
+    }
+
+    // Sinkronkan UI saat pengguna menekan Esc atau keluar lewat browser
+    ['fullscreenchange', 'webkitfullscreenchange'].forEach(evtName => {
+      document.addEventListener(evtName, () => {
+        if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+          document.body.classList.remove('is-pseudo-fullscreen');
+        }
+        updateFullscreenButtons();
+      });
+    });
+
+    // Dukungan tombol Esc untuk fallback pseudo-fullscreen
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && document.body.classList.contains('is-pseudo-fullscreen')) {
+        document.body.classList.remove('is-pseudo-fullscreen');
+        updateFullscreenButtons();
+      }
+    });
+
+    /* ======================================================
+       2. DATA MISI, BANK SOAL, & PENYIMPANAN (LOCALSTORAGE)
+       ====================================================== */
+    var saveData = { highScore: 0, stars: [0, 0, 0, 0, 0] };
+
+    function loadSaveData() {
+      try {
+        const raw = localStorage.getItem('snake_impact_kelas3_save');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            saveData.highScore = parsed.highScore || 0;
+            saveData.stars = Array.isArray(parsed.stars) ? parsed.stars : [0, 0, 0, 0, 0];
+          }
+        }
+      } catch (e) {}
+      updateHomeStats();
+    }
+
+    function persistSaveData() {
+      try {
+        localStorage.setItem('snake_impact_kelas3_save', JSON.stringify(saveData));
+      } catch (e) {}
+      updateHomeStats();
+    }
+
+    function updateHomeStats() {
+      const total = saveData.stars.reduce((a, b) => a + (b || 0), 0);
+      const startStars = document.getElementById('startTotalStars');
+      const startHigh = document.getElementById('startHighScore');
+      const mapStars = document.getElementById('mapStarsSummary');
+      if (startStars) startStars.textContent = `${total} / 15 ⭐`;
+      if (startHigh) startHigh.textContent = `${saveData.highScore} 🏆`;
+      if (mapStars) mapStars.textContent = `${total}/15`;
+    }
+
+    var MISSIONS = [
+      {
+        key: 'mtk',
+        badge: 'Matematika',
+        icon: '🌳',
+        title: 'Hutan Pecahan',
+        desc: 'Kuasai pecahan sederhana, perkalian, dan pembagian di hutan hijau.',
+        goalQuestions: 5,
+        speed: 175,
+        obstacles: 5,
+        theme: { bg1: '#dcfce7', bg2: '#bbf7d0', rock: '#64748b', snakeHead: '#15803d', snakeBody: '#22c55e' }
+      },
+      {
+        key: 'ipa',
+        badge: 'Cuaca & Energi',
+        icon: '🌤️',
+        title: 'Lembah Cuaca',
+        desc: 'Kenali jenis cuaca, perubahan musim, dan sumber energi sehari-hari.',
+        goalQuestions: 5,
+        speed: 165,
+        obstacles: 6,
+        theme: { bg1: '#e0f2fe', bg2: '#bae6fd', rock: '#475569', snakeHead: '#0369a1', snakeBody: '#0ea5e9' }
+      },
+      {
+        key: 'ukuran',
+        badge: 'Waktu & Ukuran',
+        icon: '🏝️',
+        title: 'Pulau Waktu',
+        desc: 'Ukur panjang, berat, jam, serta keliling dan luas bangun datar.',
+        goalQuestions: 5,
+        speed: 155,
+        obstacles: 7,
+        theme: { bg1: '#fef9c3', bg2: '#fef08a', rock: '#78716c', snakeHead: '#b45309', snakeBody: '#f59e0b' }
+      },
+      {
+        key: 'ppkn',
+        badge: 'PPKn & Sosial',
+        icon: '🏡',
+        title: 'Desa Gotong Royong',
+        desc: 'Terapkan nilai Pancasila, kerja sama, dan sopan santun di desa.',
+        goalQuestions: 5,
+        speed: 148,
+        obstacles: 8,
+        theme: { bg1: '#ffedd5', bg2: '#fed7aa', rock: '#57534e', snakeHead: '#c2410c', snakeBody: '#f97316' }
+      },
+      {
+        key: 'all',
+        badge: 'Campuran',
+        icon: '🏰',
+        title: 'Istana Ujian Akhir',
+        desc: 'Ujian seru berisi gabungan semua mata pelajaran kelas 3 semester 2!',
+        goalQuestions: 8,
+        speed: 140,
+        obstacles: 9,
+        theme: { bg1: '#f3e8ff', bg2: '#e9d5ff', rock: '#6b21a8', snakeHead: '#7e22ce', snakeBody: '#a855f7' }
+      }
+    ];
+
+    var QUESTION_BANK = [
+      // Matematika (Pecahan & Operasi Hitung)
+      { subject: 'mtk', tag: 'Matematika', q: 'Sebuah semangka dipotong menjadi 4 bagian sama besar. 1 bagian nilainya ...', options: ['1/2', '1/3', '1/4', '1/5'], answer: 2, exp: '1 bagian dari 4 bagian sama besar ditulis 1/4.' },
+      { subject: 'mtk', tag: 'Matematika', q: 'Hasil dari 2/5 + 1/5 adalah ...', options: ['2/5', '3/5', '3/10', '4/5'], answer: 1, exp: 'Penyebutnya sama (5), jadi cukup tambahkan pembilangnya: 2 + 1 = 3.' },
+      { subject: 'mtk', tag: 'Matematika', q: 'Hasil dari 7 × 6 adalah ...', options: ['36', '42', '48', '49'], answer: 1, exp: '7 × 6 sama dengan 6 + 6 + 6 + 6 + 6 + 6 + 6 = 42.' },
+      { subject: 'mtk', tag: 'Matematika', q: 'Ibu membeli 24 kue untuk dibagi rata kepada 4 anak. Tiap anak mendapat ...', options: ['5 kue', '6 kue', '7 kue', '8 kue'], answer: 1, exp: '24 ÷ 4 = 6 kue per anak.' },
+      { subject: 'mtk', tag: 'Matematika', q: 'Pecahan manakah yang lebih besar: 3/8 atau 5/8?', options: ['3/8', '5/8', 'Sama besar', 'Tidak bisa dibanding'], answer: 1, exp: 'Karena penyebut sama (8), 5 lebih besar dari 3 sehingga 5/8 lebih besar.' },
+      { subject: 'mtk', tag: 'Matematika', q: 'Hasil dari 6/7 - 2/7 adalah ...', options: ['4/7', '3/7', '5/7', '8/7'], answer: 0, exp: '6 - 2 = 4, penyebut tetap 7, jadi hasilnya 4/7.' },
+
+      // Cuaca & Energi
+      { subject: 'ipa', tag: 'Cuaca & Energi', q: 'Awan gelap tebal dan angin kencang biasanya menandakan cuaca ...', options: ['Cerah', 'Panas terik', 'Mendung akan hujan', 'Berawan tipis'], answer: 2, exp: 'Awan gelap menandakan uap air sudah berkumpul dan siap turun hujan.' },
+      { subject: 'ipa', tag: 'Cuaca & Energi', q: 'Sumber energi panas terbesar di bumi adalah ...', options: ['Bulan', 'Matahari', 'Bintang malam', 'Lampu'], answer: 1, exp: 'Matahari memancarkan cahaya dan panas yang menghangatkan seluruh bumi.' },
+      { subject: 'ipa', tag: 'Cuaca & Energi', q: 'Saat siang hari panas, cara menghemat energi listrik adalah ...', options: ['Menyalakan semua lampu', 'Mematikan lampu yang tidak perlu', 'Membuka kulkas terus', 'Menyalakan TV saat tidur'], answer: 1, exp: 'Mematikan lampu di siang hari membantu menghemat energi listrik.' },
+      { subject: 'ipa', tag: 'Cuaca & Energi', q: 'Kincir angin memanfaatkan energi ... untuk berputar.', options: ['Air', 'Listrik', 'Angin', 'Panas'], answer: 2, exp: 'Kincir angin bergerak karena dorongan tenaga angin.' },
+      { subject: 'ipa', tag: 'Cuaca & Energi', q: 'Benda yang dapat mengubah energi listrik menjadi energi gerak adalah ...', options: ['Setrika', 'Kipas angin', 'Lampu pijar', 'Kompor gas'], answer: 1, exp: 'Kipas angin berputar (gerak) ketika dialiri listrik.' },
+
+      // Waktu & Ukuran
+      { subject: 'ukuran', tag: 'Waktu & Ukuran', q: '1 jam sama dengan ... menit.', options: ['30 menit', '45 menit', '60 menit', '100 menit'], answer: 2, exp: 'Dalam 1 jam terdapat 60 menit.' },
+      { subject: 'ukuran', tag: 'Waktu & Ukuran', q: 'Panjang tali 2 meter sama dengan ... sentimeter.', options: ['20 cm', '100 cm', '200 cm', '2000 cm'], answer: 2, exp: '1 meter = 100 cm, sehingga 2 meter = 200 cm.' },
+      { subject: 'ukuran', tag: 'Waktu & Ukuran', q: 'Keliling persegi dengan panjang sisi 5 cm adalah ...', options: ['10 cm', '15 cm', '20 cm', '25 cm'], answer: 2, exp: 'Keliling persegi = 4 × sisi = 4 × 5 = 20 cm.' },
+      { subject: 'ukuran', tag: 'Waktu & Ukuran', q: '2 kilogram sama dengan ... gram.', options: ['20 gram', '200 gram', '1000 gram', '2000 gram'], answer: 3, exp: '1 kg = 1.000 gram, maka 2 kg = 2.000 gram.' },
+      { subject: 'ukuran', tag: 'Waktu & Ukuran', q: 'Sekarang pukul 08.00. Dua jam lagi adalah pukul ...', options: ['09.00', '10.00', '11.00', '12.00'], answer: 1, exp: '08.00 + 2 jam = pukul 10.00.' },
+
+      // PPKn & Gotong Royong
+      { subject: 'ppkn', tag: 'PPKn & Sosial', q: 'Bekerja bersama-sama membersihkan lingkungan disebut ...', options: ['Berdebat', 'Gotong royong', 'Kompetisi', 'Istirahat'], answer: 1, exp: 'Gotong royong membuat pekerjaan berat menjadi ringan dan cepat selesai.' },
+      { subject: 'ppkn', tag: 'PPKn & Sosial', q: 'Menghormati teman yang berbeda agama merupakan pengamalan sila ke- ...', options: ['Pertama', 'Kedua', 'Keempat', 'Kelima'], answer: 0, exp: 'Sila pertama Pancasila mengajarkan kerukunan dan toleransi beragama.' },
+      { subject: 'ppkn', tag: 'PPKn & Sosial', q: 'Saat teman sedang berbicara di depan kelas, sikap yang baik adalah ...', options: ['Mengobrol', 'Mendengarkan dengan tenang', 'Berteriak', 'Bermain sendiri'], answer: 1, exp: 'Mendengarkan dengan tenang menunjukkan sikap saling menghargai.' },
+      { subject: 'ppkn', tag: 'PPKn & Sosial', q: 'Simbol sila ketiga Pancasila "Persatuan Indonesia" adalah ...', options: ['Bintang', 'Rantai', 'Pohon beringin', 'Kepala banteng'], answer: 2, exp: 'Pohon beringin melambangkan persatuan dan tempat berteduh bangsa.' },
+      { subject: 'ppkn', tag: 'PPKn & Sosial', q: 'Sebelum memutuskan tujuan piknik kelas, sebaiknya dilakukan ...', options: ['Memaksa pendapat', 'Musyawarah', 'Bertengkar', 'Pulang duluan'], answer: 1, exp: 'Musyawarah membantu mencapai keputusan bersama yang adil.' }
+    ];
+
+    /* ======================================================
+       3. DEKLARASI AWAL VARIABEL GAME (Gunakan var agar aman dari TDZ)
+       ====================================================== */
+    var gameTimer = null;
+    var isPaused = false;
+    var isQuizOpen = false;
+    var isGameOver = false;
+
+    function showScreen(id) {
+      ['screenStart', 'screenMap', 'screenGame'].forEach(s => {
+        document.getElementById(s).classList.add('hidden');
+      });
+      document.getElementById(id).classList.remove('hidden');
+      document.getElementById('globalControls').classList.toggle('hidden', id === 'screenGame');
+    }
+
+    function goHome() {
+      stopGameLoop();
+      document.getElementById('resultModal').classList.add('hidden');
+      document.getElementById('quizModal').classList.add('hidden');
+      showScreen('screenStart');
+      updateHomeStats();
+    }
+
+    function openMissionMap() {
+      stopGameLoop();
+      document.getElementById('resultModal').classList.add('hidden');
+      document.getElementById('quizModal').classList.add('hidden');
+      renderMissionMap();
+      showScreen('screenMap');
+    }
+
+    function renderMissionMap() {
+      const list = document.getElementById('missionList');
+      list.innerHTML = '';
+      MISSIONS.forEach((m, idx) => {
+        const stars = saveData.stars[idx] || 0;
+        const starStr = '⭐'.repeat(stars) + '☆'.repeat(3 - stars);
+        const card = document.createElement('div');
+        card.className = 'bg-white rounded-3xl border-4 border-emerald-200 hover:border-amber-400 shadow-lg p-4 flex flex-col justify-between transition-all hover:-translate-y-1';
+        card.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 font-black text-xs border border-emerald-200">${m.badge}</span>
+              <span class="text-lg tracking-wider" title="Bintang diraih">${starStr}</span>
+            </div>
+            <div class="flex items-center gap-3 my-2">
+              <div class="w-12 h-12 rounded-2xl flex items-center justify-center text-3xl shadow-inner border border-slate-200" style="background:${m.theme.bg1}">${m.icon}</div>
+              <div>
+                <div class="text-xs font-black text-slate-400">MISI ${idx + 1}</div>
+                <h3 class="font-display font-bold text-lg text-slate-800 leading-tight">${m.title}</h3>
+              </div>
+            </div>
+            <p class="text-xs font-bold text-slate-500 mt-1 mb-3">${m.desc}</p>
+            <div class="text-xs font-extrabold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5 mb-3">
+              🎯 Target: Jawab ${m.goalQuestions} soal dengan benar
+            </div>
+          </div>
+          <button onclick="startMission(${idx})"
+            class="w-full btn-cartoon bg-gradient-to-b from-emerald-400 to-emerald-600 text-white font-display font-bold text-base py-2.5 rounded-2xl border-2 border-emerald-700">
+            🚀 Mainkan Misi ${idx + 1}
+          </button>
+        `;
+        list.appendChild(card);
+      });
+    }
+
+    function startQuickPlay() {
+      startMission(4); // Langsung main Istana Ujian Akhir (semua mapel)
+    }
+
+    function confirmExitToMap() {
+      openMissionMap();
+    }
+
+    /* ======================================================
+       6. VARIABEL & LOGIKA INTI GAME SNAKE IMPACT
+       ====================================================== */
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const GRID_COLS = 18;
+    const GRID_ROWS = 14;
+    let cellSize = 30;
+
+    let currentMissionIdx = 0;
+    let currentMission = MISSIONS[0];
+
+    let snake = [];
+    let dir = { x: 1, y: 0 };
+    let nextDir = { x: 1, y: 0 };
+
+    let score = 0;
+    let hearts = 3;
+    let maxHearts = 3;
+    let correctCount = 0;
+    let wrongCount = 0;
+    let streak = 0;
+    let superImpactTimer = 0; // Sisa langkah Super Impact
+
+    let foods = [];     // Buah biasa
+    let quizOrbs = [];  // Bola Misi (memicu kuis)
+    let heartItems = [];
+    let obstacles = [];
+    let particles = [];
+
+    let questionPool = [];
+    let activeQuestion = null;
+
+    function resizeCanvas() {
+      const wrapper = document.getElementById('canvasWrapper');
+      const maxW = wrapper.clientWidth - 12;
+      const maxH = wrapper.clientHeight - 12;
+      if (maxW <= 0 || maxH <= 0) return;
+
+      cellSize = Math.floor(Math.min(maxW / GRID_COLS, maxH / GRID_ROWS));
+      if (cellSize < 16) cellSize = 16;
+
+      canvas.width = GRID_COLS * cellSize;
+      canvas.height = GRID_ROWS * cellSize;
+      drawGame();
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    function startMission(missionIdx) {
+      initAudio();
+      currentMissionIdx = missionIdx;
+      currentMission = MISSIONS[missionIdx];
+
+      score = 0;
+      hearts = 3;
+      correctCount = 0;
+      wrongCount = 0;
+      streak = 0;
+      superImpactTimer = 0;
+      isPaused = false;
+      isQuizOpen = false;
+      isGameOver = false;
+      particles = [];
+
+      // Siapkan pool pertanyaan acak
+      if (currentMission.key === 'all') {
+        questionPool = [...QUESTION_BANK];
+      } else {
+        questionPool = QUESTION_BANK.filter(q => q.subject === currentMission.key);
+      }
+      shuffleArray(questionPool);
+
+      // Posisi awal ular
+      const startX = Math.floor(GRID_COLS / 2);
+      const startY = Math.floor(GRID_ROWS / 2);
+      snake = [
+        { x: startX, y: startY },
+        { x: startX - 1, y: startY },
+        { x: startX - 2, y: startY }
+      ];
+      dir = { x: 1, y: 0 };
+      nextDir = { x: 1, y: 0 };
+
+      foods = [];
+      quizOrbs = [];
+      heartItems = [];
+      obstacles = [];
+
+      // Buat rintangan batu
+      for (let i = 0; i < currentMission.obstacles; i++) {
+        spawnObstacle();
+      }
+      // Buat buah & bola misi awal
+      spawnFood();
+      spawnFood();
+      spawnQuizOrb();
+
+      document.getElementById('pauseOverlay').classList.add('hidden');
+      document.getElementById('quizModal').classList.add('hidden');
+      document.getElementById('resultModal').classList.add('hidden');
+      document.getElementById('impactBanner').classList.add('hidden');
+      document.getElementById('canvasFrame').style.borderColor = '#ffffff';
+
+      showScreen('screenGame');
+      resizeCanvas();
+      updateHUD();
+      showToast(`🎯 Misi: Jawab ${currentMission.goalQuestions} soal dari Bola Misi 🔮`);
+
+      startGameLoop();
+    }
+
+    function restartCurrentMission() {
+      startMission(currentMissionIdx);
+    }
+
+    function goToNextMission() {
+      if (currentMissionIdx < MISSIONS.length - 1) {
+        startMission(currentMissionIdx + 1);
+      } else {
+        openMissionMap();
+      }
+    }
+
+    function startGameLoop() {
+      stopGameLoop();
+      gameTimer = setInterval(gameTick, currentMission.speed);
+    }
+
+    function stopGameLoop() {
+      if (gameTimer) {
+        clearInterval(gameTimer);
+        gameTimer = null;
+      }
+    }
+
+    function togglePause() {
+      if (isQuizOpen || isGameOver) return;
+      isPaused = !isPaused;
+      document.getElementById('pauseOverlay').classList.toggle('hidden', !isPaused);
+      document.getElementById('pauseBtn').textContent = isPaused ? '▶️' : '⏸️';
+    }
+
+    function setDirection(x, y) {
+      if (isPaused || isQuizOpen || isGameOver) return;
+      // Cegah berbalik 180 derajat langsung
+      if (dir.x === -x && dir.y === -y) return;
+      nextDir = { x, y };
+    }
+
+    // Kontrol Keyboard
+    window.addEventListener('keydown', (e) => {
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) {
+        e.preventDefault();
+      }
+      if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') setDirection(0, -1);
+      else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') setDirection(0, 1);
+      else if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') setDirection(-1, 0);
+      else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') setDirection(1, 0);
+      else if (e.key === 'p' || e.key === 'P') togglePause();
+    });
+
+    function shuffleArray(arr) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+    }
+
+    function isCellOccupied(x, y) {
+      if (snake.some(s => s.x === x && s.y === y)) return true;
+      if (obstacles.some(o => o.x === x && o.y === y)) return true;
+      if (foods.some(f => f.x === x && f.y === y)) return true;
+      if (quizOrbs.some(q => q.x === x && q.y === y)) return true;
+      if (heartItems.some(h => h.x === x && h.y === y)) return true;
+      return false;
+    }
+
+    function getRandomEmptyCell(pad = 0) {
+      for (let tries = 0; tries < 100; tries++) {
+        const x = pad + Math.floor(Math.random() * (GRID_COLS - pad * 2));
+        const y = pad + Math.floor(Math.random() * (GRID_ROWS - pad * 2));
+        if (!isCellOccupied(x, y)) return { x, y };
+      }
+      return { x: 1, y: 1 };
+    }
+
+    function spawnObstacle() {
+      const pos = getRandomEmptyCell(1);
+      // Jangan taruh tepat di depan kepala ular awal
+      if (Math.abs(pos.x - snake[0].x) <= 3 && pos.y === snake[0].y) return;
+      obstacles.push(pos);
+    }
+
+    function spawnFood() {
+      const emojis = ['🍎', '🍓', '🍊', '🍇', '🍉', '💎'];
+      const pos = getRandomEmptyCell(0);
+      foods.push({ x: pos.x, y: pos.y, emoji: emojis[Math.floor(Math.random() * emojis.length)] });
+    }
+
+    function spawnQuizOrb() {
+      if (quizOrbs.length >= 1) return;
+      const pos = getRandomEmptyCell(0);
+      quizOrbs.push({ x: pos.x, y: pos.y });
+    }
+
+    function spawnHeartItem() {
+      if (hearts >= maxHearts || heartItems.length >= 1) return;
+      const pos = getRandomEmptyCell(0);
+      heartItems.push({ x: pos.x, y: pos.y });
+    }
+
+    function createParticles(gridX, gridY, color, count = 10) {
+      const cx = gridX * cellSize + cellSize / 2;
+      const cy = gridY * cellSize + cellSize / 2;
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 1.5 + Math.random() * 3.5;
+        particles.push({
+          x: cx,
+          y: cy,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          life: 1,
+          color: color,
+          size: 3 + Math.random() * 4
+        });
+      }
+    }
+
+    function gameTick() {
+      if (isPaused || isQuizOpen || isGameOver) return;
+
+      dir = { ...nextDir };
+      const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+
+      // Tembus dinding (wrap-around) agar ramah anak kelas 3!
+      if (head.x < 0) head.x = GRID_COLS - 1;
+      if (head.x >= GRID_COLS) head.x = 0;
+      if (head.y < 0) head.y = GRID_ROWS - 1;
+      if (head.y >= GRID_ROWS) head.y = 0;
+
+      // Kurangi timer Super Impact
+      if (superImpactTimer > 0) {
+        superImpactTimer--;
+        if (superImpactTimer === 0) {
+          document.getElementById('impactBanner').classList.add('hidden');
+        }
+      }
+
+      // Cek tabrak batu rintangan
+      const obsIdx = obstacles.findIndex(o => o.x === head.x && o.y === head.y);
+      if (obsIdx !== -1) {
+        if (superImpactTimer > 0) {
+          // HANCURKAN BATU!
+          obstacles.splice(obsIdx, 1);
+          score += 25;
+          sfx.smash();
+          createParticles(head.x, head.y, '#facc15', 16);
+          showToast('💥 BOOM! Batu hancur (+25 poin)');
+        } else {
+          // Kena batu biasa -> kehilangan 1 hati & mundur sebentar
+          handleDamage('Aduh, menabrak batu! Hati-hati ya!');
+          drawGame();
+          return;
+        }
+      }
+
+      // Cek tabrak badan sendiri (ringan: hanya jika bukan Super Impact)
+      const hitSelf = snake.some((seg, i) => i > 0 && seg.x === head.x && seg.y === head.y);
+      if (hitSelf && superImpactTimer === 0) {
+        handleDamage('Ups, menabrak ekor sendiri!');
+        drawGame();
+        return;
+      }
+
+      snake.unshift(head);
+
+      let grew = false;
+
+      // Cek makan buah
+      const foodIdx = foods.findIndex(f => f.x === head.x && f.y === head.y);
+      if (foodIdx !== -1) {
+        foods.splice(foodIdx, 1);
+        score += 10;
+        grew = true;
+        sfx.eat();
+        createParticles(head.x, head.y, '#4ade80', 10);
+        spawnFood();
+      }
+
+      // Cek makan Hati
+      const heartIdx = heartItems.findIndex(h => h.x === head.x && h.y === head.y);
+      if (heartIdx !== -1) {
+        heartItems.splice(heartIdx, 1);
+        if (hearts < maxHearts) hearts++;
+        score += 15;
+        sfx.correct();
+        createParticles(head.x, head.y, '#fb7185', 14);
+        showToast('❤️ Nyawa bertambah!');
+      }
+
+      // Cek ambil Bola Misi (Kuis!)
+      const orbIdx = quizOrbs.findIndex(q => q.x === head.x && q.y === head.y);
+      if (orbIdx !== -1) {
+        quizOrbs.splice(orbIdx, 1);
+        grew = true;
+        sfx.orb();
+        createParticles(head.x, head.y, '#a855f7', 16);
+        updateHUD();
+        drawGame();
+        openQuizModal();
+        return;
+      }
+
+      if (!grew) {
+        snake.pop();
+      }
+
+      // Pastikan bola misi selalu ada
+      if (quizOrbs.length === 0) spawnQuizOrb();
+
+      updateHUD();
+      drawGame();
+    }
+
+    function handleDamage(msg) {
+      hearts--;
+      sfx.wrong();
+      createParticles(snake[0].x, snake[0].y, '#ef4444', 14);
+      showToast(msg);
+      updateHUD();
+      if (hearts <= 0) {
+        endMission(false);
+      }
+    }
+
+    /* ======================================================
+       7. MODAL KUIS & LOGIKA JAWABAN
+       ====================================================== */
+    function openQuizModal() {
+      isQuizOpen = true;
+      if (questionPool.length === 0) {
+        questionPool = currentMission.key === 'all'
+          ? [...QUESTION_BANK]
+          : QUESTION_BANK.filter(q => q.subject === currentMission.key);
+        shuffleArray(questionPool);
+      }
+
+      activeQuestion = questionPool.pop();
+
+      document.getElementById('quizSubjectTag').textContent = activeQuestion.tag;
+      document.getElementById('quizQuestionCounter').textContent = `Benar: ${correctCount} / ${currentMission.goalQuestions}`;
+      document.getElementById('quizQuestionText').textContent = activeQuestion.q;
+
+      const optionsBox = document.getElementById('quizOptions');
+      optionsBox.innerHTML = '';
+      const letters = ['A', 'B', 'C', 'D'];
+
+      activeQuestion.options.forEach((optText, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'w-full text-left flex items-center gap-3 p-3 rounded-2xl border-2 border-slate-200 bg-slate-50 hover:bg-sky-50 hover:border-sky-400 font-bold text-slate-800 text-sm sm:text-base transition-all';
+        btn.innerHTML = `
+          <span class="w-8 h-8 rounded-xl bg-amber-300 text-amber-950 font-black flex items-center justify-center shrink-0">${letters[idx]}</span>
+          <span>${optText}</span>
+        `;
+        btn.onclick = () => selectAnswer(idx, btn);
+        optionsBox.appendChild(btn);
+      });
+
+      document.getElementById('quizFeedbackBox').classList.add('hidden');
+      document.getElementById('quizModal').classList.remove('hidden');
+    }
+
+    function selectAnswer(chosenIdx, clickedBtn) {
+      const optionsBtns = document.querySelectorAll('#quizOptions button');
+      optionsBtns.forEach(b => b.disabled = true);
+
+      const isCorrect = chosenIdx === activeQuestion.answer;
+      const feedbackBox = document.getElementById('quizFeedbackBox');
+      const feedbackTitle = document.getElementById('quizFeedbackTitle');
+      const explanation = document.getElementById('quizExplanation');
+
+      optionsBtns[activeQuestion.answer].classList.remove('bg-slate-50', 'border-slate-200');
+      optionsBtns[activeQuestion.answer].classList.add('bg-emerald-100', 'border-emerald-500', 'text-emerald-900');
+
+      if (isCorrect) {
+        correctCount++;
+        streak++;
+        score += 30;
+        sfx.correct();
+
+        feedbackBox.className = 'mt-4 p-3.5 rounded-2xl border-2 bg-emerald-50 border-emerald-300';
+        feedbackTitle.className = 'font-display font-bold text-base mb-1 text-emerald-700';
+        feedbackTitle.textContent = '🎉 Benar Sekali! (+30 Poin)';
+
+        if (streak >= 2) {
+          superImpactTimer = 35; // 35 langkah mode Super Impact
+          streak = 0;
+          document.getElementById('impactBanner').classList.remove('hidden');
+          feedbackTitle.textContent += ' ⚡ SUPER IMPACT AKTIF!';
+        }
+      } else {
+        wrongCount++;
+        streak = 0;
+        hearts--;
+        sfx.wrong();
+
+        clickedBtn.classList.remove('bg-slate-50', 'border-slate-200');
+        clickedBtn.classList.add('bg-rose-100', 'border-rose-500', 'text-rose-900');
+
+        feedbackBox.className = 'mt-4 p-3.5 rounded-2xl border-2 bg-rose-50 border-rose-300';
+        feedbackTitle.className = 'font-display font-bold text-base mb-1 text-rose-700';
+        feedbackTitle.textContent = '💡 Belum tepat, tetap semangat!';
+      }
+
+      explanation.textContent = activeQuestion.exp;
+      feedbackBox.classList.remove('hidden');
+      updateHUD();
+    }
+
+    function closeQuizAndResume() {
+      document.getElementById('quizModal').classList.add('hidden');
+      isQuizOpen = false;
+
+      if (hearts <= 0) {
+        endMission(false);
+        return;
+      }
+
+      if (correctCount >= currentMission.goalQuestions) {
+        endMission(true);
+        return;
+      }
+
+      // Sesekali munculkan hati jika nyawa berkurang
+      if (hearts < maxHearts && Math.random() < 0.45) {
+        spawnHeartItem();
+      }
+      spawnQuizOrb();
+      drawGame();
+    }
+
+    /* ======================================================
+       8. AKHIR MISI (MENANG / KALAH) & CONFETTI
+       ====================================================== */
+    function endMission(isVictory) {
+      isGameOver = true;
+      stopGameLoop();
+
+      if (score > saveData.highScore) {
+        saveData.highScore = score;
+      }
+
+      let earnedStars = 0;
+      if (isVictory) {
+        if (wrongCount === 0 && hearts >= 3) earnedStars = 3;
+        else if (wrongCount <= 2) earnedStars = 2;
+        else earnedStars = 1;
+
+        if (earnedStars > (saveData.stars[currentMissionIdx] || 0)) {
+          saveData.stars[currentMissionIdx] = earnedStars;
+        }
+        sfx.victory();
+        launchConfetti();
+      } else {
+        sfx.gameover();
+      }
+
+      persistSaveData();
+
+      document.getElementById('resultIcon').textContent = isVictory ? '🏆' : '💪';
+      document.getElementById('resultTitle').textContent = isVictory ? 'Misi Berhasil!' : 'Coba Lagi Yuk!';
+      document.getElementById('resultTitle').className = isVictory
+        ? 'text-3xl sm:text-4xl font-bold text-emerald-700'
+        : 'text-3xl sm:text-4xl font-bold text-rose-600';
+      document.getElementById('resultSubtitle').textContent = isVictory
+        ? `Hebat! Kamu menaklukkan ${currentMission.title}!`
+        : 'Jangan menyerah, kamu pasti bisa di percobaan berikutnya!';
+
+      document.getElementById('resultStars').textContent = '⭐'.repeat(earnedStars) + '☆'.repeat(3 - earnedStars);
+      document.getElementById('resultScore').textContent = score;
+      document.getElementById('resultCorrect').textContent = correctCount;
+      document.getElementById('resultWrong').textContent = wrongCount;
+
+      const nextBtn = document.getElementById('resultNextBtn');
+      if (isVictory && currentMissionIdx < MISSIONS.length - 1) {
+        nextBtn.classList.remove('hidden');
+      } else {
+        nextBtn.classList.add('hidden');
+      }
+
+      document.getElementById('resultModal').classList.remove('hidden');
+    }
+
+    function launchConfetti() {
+      const c = document.getElementById('confettiCanvas');
+      const cx = c.getContext('2d');
+      c.width = c.offsetWidth || 400;
+      c.height = c.offsetHeight || 400;
+
+      const pieces = Array.from({ length: 60 }, () => ({
+        x: Math.random() * c.width,
+        y: -10 - Math.random() * 120,
+        r: 4 + Math.random() * 5,
+        color: ['#facc15', '#4ade80', '#38bdf8', '#f472b6', '#a78bfa'][Math.floor(Math.random() * 5)],
+        vy: 2 + Math.random() * 3,
+        vx: -1.5 + Math.random() * 3
+      }));
+
+      let frames = 0;
+      function draw() {
+        cx.clearRect(0, 0, c.width, c.height);
+        pieces.forEach(p => {
+          p.x += p.vx;
+          p.y += p.vy;
+          cx.fillStyle = p.color;
+          cx.fillRect(p.x, p.y, p.r, p.r * 1.4);
+        });
+        frames++;
+        if (frames < 140) requestAnimationFrame(draw);
+        else cx.clearRect(0, 0, c.width, c.height);
+      }
+      draw();
+    }
+
+    /* ======================================================
+       9. HUD & TOAST FEEDBACK
+       ====================================================== */
+    function updateHUD() {
+      document.getElementById('hudMissionName').textContent = `Misi ${currentMissionIdx + 1}: ${currentMission.title}`;
+      const pct = Math.min(100, Math.round((correctCount / currentMission.goalQuestions) * 100));
+      document.getElementById('hudProgressBar').style.width = `${pct}%`;
+      document.getElementById('hudProgressText').textContent = `${correctCount}/${currentMission.goalQuestions} Soal`;
+      document.getElementById('hudScore').textContent = score;
+      document.getElementById('hudHearts').textContent = '❤️'.repeat(Math.max(0, hearts)) + '🤍'.repeat(Math.max(0, maxHearts - hearts));
+
+      const badge = document.getElementById('hudImpactBadge');
+      if (superImpactTimer > 0) {
+        badge.className = 'px-2 py-0.5 rounded-full text-[11px] sm:text-xs font-black bg-amber-300 text-amber-950 border border-amber-500 animate-pulse';
+        badge.textContent = `⚡ IMPACT ${superImpactTimer}`;
+      } else {
+        badge.className = 'px-2 py-0.5 rounded-full text-[11px] sm:text-xs font-black bg-slate-100 text-slate-600 border border-slate-300';
+        badge.textContent = `⚡ ${streak}/2`;
+      }
+    }
+
+    let toastTimeout = null;
+    function showToast(text) {
+      const t = document.getElementById('floatingToast');
+      t.textContent = text;
+      t.classList.remove('hidden');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => t.classList.add('hidden'), 2400);
+    }
+
+    /* ======================================================
+       10. MENGGAMBAR CANVAS (Grafis Kartun Cerah & Halus)
+       ====================================================== */
+    function drawGame() {
+      const t = currentMission.theme;
+
+      // 1. Papan kotak-kotak halus
+      for (let y = 0; y < GRID_ROWS; y++) {
+        for (let x = 0; x < GRID_COLS; x++) {
+          ctx.fillStyle = (x + y) % 2 === 0 ? t.bg1 : t.bg2;
+          ctx.fillRect(x * cellSize, y * cellSize, cellSize, cellSize);
+        }
+      }
+
+      // 2. Batu rintangan
+      obstacles.forEach(o => {
+        const px = o.x * cellSize;
+        const py = o.y * cellSize;
+        const pad = 2;
+        ctx.fillStyle = t.rock;
+        ctx.beginPath();
+        ctx.roundRect(px + pad, py + pad, cellSize - pad * 2, cellSize - pad * 2, 7);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.25)';
+        ctx.fillRect(px + pad + 4, py + pad + 3, cellSize - pad * 2 - 10, 4);
+      });
+
+      // 3. Buah-buahan
+      ctx.font = `${Math.floor(cellSize * 0.72)}px serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      foods.forEach(f => {
+        ctx.fillText(f.emoji, f.x * cellSize + cellSize / 2, f.y * cellSize + cellSize / 2 + 1);
+      });
+
+      // 4. Item Hati
+      heartItems.forEach(h => {
+        ctx.fillText('❤️', h.x * cellSize + cellSize / 2, h.y * cellSize + cellSize / 2 + 1);
+      });
+
+      // 5. Bola Misi (Berkilau!)
+      const pulse = Math.sin(Date.now() / 180) * 2.5;
+      quizOrbs.forEach(q => {
+        const cx = q.x * cellSize + cellSize / 2;
+        const cy = q.y * cellSize + cellSize / 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, cellSize * 0.44 + pulse * 0.4, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(168, 85, 247, 0.35)';
+        ctx.fill();
+        ctx.fillText('🔮', cx, cy + 1);
+      });
+
+      // 6. Ular Petualang
+      snake.forEach((seg, idx) => {
+        const px = seg.x * cellSize;
+        const py = seg.y * cellSize;
+        const pad = idx === 0 ? 1 : 2.5;
+
+        if (superImpactTimer > 0) {
+          ctx.fillStyle = idx % 2 === 0 ? '#facc15' : '#f97316';
+        } else {
+          ctx.fillStyle = idx === 0 ? t.snakeHead : t.snakeBody;
+        }
+
+        ctx.beginPath();
+        ctx.roundRect(px + pad, py + pad, cellSize - pad * 2, cellSize - pad * 2, idx === 0 ? 9 : 7);
+        ctx.fill();
+
+        // Mata & Topi kecil di kepala ular
+        if (idx === 0) {
+          const cx = px + cellSize / 2;
+          const cy = py + cellSize / 2;
+          const eyeOff = cellSize * 0.18;
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(cx - eyeOff, cy - 2, cellSize * 0.12, 0, Math.PI * 2);
+          ctx.arc(cx + eyeOff, cy - 2, cellSize * 0.12, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.arc(cx - eyeOff, cy - 2, cellSize * 0.06, 0, Math.PI * 2);
+          ctx.arc(cx + eyeOff, cy - 2, cellSize * 0.06, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Topi penjelajah kuning mungil
+          ctx.fillStyle = '#f59e0b';
+          ctx.fillRect(px + 3, py - 2, cellSize - 6, 4);
+        }
+      });
+
+      // 7. Partikel efek
+      particles.forEach((p, idx) => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life -= 0.06;
+        if (p.life <= 0) {
+          particles.splice(idx, 1);
+          return;
+        }
+        ctx.globalAlpha = p.life;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      });
+    }
+
+    // Inisialisasi awal saat halaman selesai dimuat
+    window.onload = function () {
+      loadSaveData();
+      updateFullscreenButtons();
+    };
+  </script>
+</body>
+</html>
